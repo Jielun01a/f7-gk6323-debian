@@ -1,0 +1,13 @@
+[Unit]
+Description=F7 Portal Landing Page
+After=local-fs.target network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/portal/server.py
+Restart=always
+RestartSec=2
+User=root
+
+[Install]
+WantedBy=multi-user.target

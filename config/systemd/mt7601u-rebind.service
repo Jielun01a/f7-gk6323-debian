@@ -1,0 +1,11 @@
+[Unit]
+Description=Rebind MT7601U WiFi after rootfs mounted
+After=local-fs.target systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/sbin/mt7601u-rebind.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

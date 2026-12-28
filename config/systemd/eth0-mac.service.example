@@ -1,0 +1,14 @@
+[Unit]
+Description=Restore original eth0 MAC address
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target systemd-networkd.service
+
+[Service]
+Type=oneshot
+# 把 aa:bb:cc:dd:ee:ff 换成你盒子网口贴纸上的 MAC 地址（或原系统 eth0 的 MAC）
+ExecStart=/bin/sh -c 'ip link set eth0 down; ip link set eth0 address aa:bb:cc:dd:ee:ff; ip link set eth0 up'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

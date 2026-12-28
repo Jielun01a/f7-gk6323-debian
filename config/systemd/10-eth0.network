@@ -1,0 +1,12 @@
+[Match]
+Name=eth0 end0
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+UseDomains=yes
+UseMTU=yes
+
+[DHCP]
+ClientIdentifier=mac

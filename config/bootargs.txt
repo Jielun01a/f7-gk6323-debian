@@ -1,0 +1,26 @@
+# F7（GK6323V100C）最终 dts/dtb 里的 kernel 命令行
+# 已写入 p8(logo/dtb) 分区的设备树 bootargs 节点
+# p1–p19 共 344MiB，p20(- userdata) 占满剩余 6.9G eMMC
+console=ttyAMA0,115200n8 console=tty0 clk_ignore_unused net.ifnames=0 root=/dev/mmcblk0p20 rootfstype=ext4 rootwait rw panic=-1 earlycon ignore_loglevel keep_bootcon blkdevparts=mmcblk0:4M(fastboot),4M(bootargs),12M(recovery),4M(deviceinfo),2M(atf),8M(baseparam),8M(pqparam),20M(logo),20M(logobak),40M(fastplay),40M(fastplaybak),40M(kernel),20M(misc),40M(trustedcore),8M(backup),8M(system),8M(cache),50M(private),8M(securestore),-(userdata)
+
+# 最终分区表（扇区，512B/扇区）：
+# p1  fastboot     4M    start 0
+# p2  bootargs     4M
+# p3  recovery    12M
+# p4  deviceinfo   4M
+# p5  atf          2M    start 49152
+# p6  baseparam    8M
+# p7  pqparam      8M
+# p8  logo          20M  start 86016（内含 dtb）
+# p9  logobak       20M
+# p10 fastplay      40M
+# p11 fastplaybak   40M
+# p12 kernel        40M  start 331776
+# p13 misc          20M
+# p14 trustedcore   40M
+# p15 backup         8M
+# p16 system         8M
+# p17 cache          8M
+# p18 private       50M
+# p19 securestore    8M
+# p20 userdata/root start 704512, size 14565376（6.9G，至盘尾）

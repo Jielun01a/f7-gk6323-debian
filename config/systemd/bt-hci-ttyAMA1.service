@@ -1,0 +1,13 @@
+[Unit]
+Description=Bluetooth HCI attach on ttyAMA1 (Beken BK3515NS)
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/sbin/rfkill unblock bluetooth
+ExecStart=/usr/bin/btattach -B /dev/ttyAMA1 -P h4 -S 115200
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
