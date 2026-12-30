@@ -2,7 +2,7 @@
 
 > 一台 1GB 内存 / 8GB eMMC 的 GK6323V100C 机顶盒（F7 同款），刷上 Debian Linux，
 > 用 U-Boot 串口 + TFTP 把根文件系统写进 eMMC，首次启动自动扩满 6.9G 根分区；
-> 配好 USB Wi-Fi、板载蓝牙和自建手机管理页，长期跑在家庭局域网里当小服务器。
+> 配好 USB Wi-Fi、板载蓝牙、自建手机管理页和 HDMI 显示/音频，长期跑在家庭局域网里当小服务器。
 
 
 
@@ -14,7 +14,9 @@
 
 * 蓝牙：板载 Beken BK3515NS（ttyAMA1，H4 115200）
 
-* 结果：纯 Wi-Fi 或插网线都能冷启动自动上线，SSH、手机管理页正常，断电不丢启动
+* 显示/音频：HDMI 控制台 + Mali450 GPU + `GK6323-Audio` 声卡，配套内核模块与运行内核同源自主编译
+
+* 结果：纯 Wi-Fi 或插网线都能冷启动自动上线，SSH、手机管理页、HDMI 显示和声音正常，断电不丢启动
 
 
 
@@ -32,6 +34,8 @@
 
 * 解决板载 BK3515NS 蓝牙需要手动 `btattach` 的问题（开机服务挂成 hci0）；
 
+* 补齐 F7 设备树的显示/音频/GPU 节点，并用与运行内核一致的源码树和配置自主编译配套模块，恢复 HDMI 控制台、GPU 与电视出声；
+
 * 提供一套零依赖、仅用 Python 标准库的手机管理页（主页 + 全部参数页），可看状态、开关服务、临时蓝牙配对。
 
 ## 目录结构
@@ -45,11 +49,13 @@ f7-gk6323-debian/
 ├── config/
 │   ├── bootargs.txt                       # 最终 kernel 命令行与分区表（写入 dtb）
 │   ├── fstab
-│   ├── 10-eth0.network
-│   ├── 20-wlan0.network
-│   ├── wpa_supplicant-wlan0.conf.example  # Wi-Fi 模板（自行填 SSID/密码）
 │   ├── mt7601u-rebind.sh                  # MT7601U 开机重绑脚本
+│   ├── wpa_supplicant-wlan0.conf.example  # Wi-Fi 模板（自行填 SSID/密码）
+│   ├── modules-load.d/
+│   │   └── f7-hdmi-audio.conf             # HDMI/GPU/声卡开机加载模块
 │   └── systemd/
+│       ├── 10-eth0.network
+│       ├── 20-wlan0.network
 │       ├── eth0-mac.service.example       # 固定有线网卡 MAC（可选）
 │       ├── bt-hci-ttyAMA1.service         # 板载蓝牙 btattach
 │       ├── mt7601u-rebind.service
@@ -62,7 +68,8 @@ f7-gk6323-debian/
 ├── scripts/
 │   ├── split_rootfs.py                    # 把 rootfs 镜像切成 64MiB 非零块
 │   ├── tftp_server.py                     # 极简 TFTP 服务器
-│   └── uboot_flash_rootfs.py              # U-Boot 串口逐块 tftp + mmc write 到 p20
+│   ├── uboot_flash_rootfs.py              # U-Boot 串口逐块 tftp + mmc write 到 p20
+│   └── alsa_test.py                       # HDMI 声卡 1 秒测试音
 └── postinstall/
     └── install.sh                         # 盒子上一键部署 Wi-Fi/蓝牙/管理页
 ```
@@ -106,8 +113,7 @@ f7-gk6323-debian/
 
 ## 刷机步骤（最终方案）
 
-> 说明：rootfs 镜像、适配 F7 的 dtb 与内核基于现成的 Debian 12 ARM64 电视盒子套件改写（1GB raw ext4 rootfs，内存改 1GB、bootargs 换 F7 分区表），
-> 涉及第三方固件文件，不随本仓库分发；仓库提供分区参数、刷写脚本和全部后置配置。
+> 说明：rootfs 镜像、内核与预编译模块涉及第三方/二进制文件，不随本仓库分发；仓库提供分区参数、刷写脚本和全部后置配置。
 
 
 
@@ -201,6 +207,43 @@ MT7601U 在 rootfs 挂载前就被枚举，固件加载失败导致没有 wlan0�
 
 * 生成 `hci0` 后由 `bluetooth.service` 管理，可正常开启并临时配对。
 
+### 4. HDMI 显示、GPU 与音频
+
+
+
+* F7（1 GiB）设备树已启用 `vdp`、`hdmi`、`aiao`、`tianlai`、`gpu`，并定义 `simple-audio-card`（声卡名 `GK6323-Audio`，HDMI 走 `aiao 2` → `hdmi`）；编译为 dtb 后写入 p8 起始位置，写入前先备份原 p8；
+
+* 运行内核 `6.18.71-cm311-5s` 为定制构建，直接加载同芯片官方模块会报 `module_layout` 版本不一致。配套模块使用与运行内核完全一致的源码树、`.config` 和 `aarch64-linux-gnu-gcc 11.4.0` 重新编译，共生成 292 个 `.ko`，安装到 `/lib/modules/6.18.71-cm311-5s` 后执行 `depmod -a`；
+
+* 开机自动加载配置为 `config/modules-load.d/f7-hdmi-audio.conf`（安装到 `/etc/modules-load.d/`）：
+
+```text
+histb-hdmi-mv310
+histb-vdp
+lima
+hi3798cv200-aiao
+snd-soc-hdmi-codec
+snd-soc-hi3798cv200-tianlai
+snd-soc-simple-card
+```
+
+  其中 `goke,gk6323v100c-hdmi` 对应 `histb-hdmi-mv310`（不是 `histb-hdmi`），需要先于 `histb-vdp` 加载并完成绑定；安装配置：
+
+```bash
+install -D -m 644 config/modules-load.d/f7-hdmi-audio.conf /etc/modules-load.d/f7-hdmi-audio.conf
+```
+
+* 实测状态：`/dev/dri/card0`、`/dev/dri/renderD128` 正常，HDMI 连接器 `connected/enabled` 并读到电视 EDID（含 4K 模式），内核日志出现 `Console: switching to colour frame buffer device` 和 `fb0: histb-vdpdrmfb`；`/proc/asound/cards` 出现 `GK6323Audio`，`python3 scripts/alsa_test.py` 在 `hw:0,0` 播放 1 秒 440Hz 测试音（48000Hz、16bit、立体声）成功，电视实际出声。
+
+重编模块（将 `<linux>` 换成与运行内核同源的源码树路径）：
+
+```bash
+make -C <linux> ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules
+make -C <linux> ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH=/tmp/modstage modules_install
+```
+
+重编前确认 `.config` 与运行内核一致，生成的 `Module.symvers` 中 `module_layout` CRC 与运行内核匹配，否则模块仍会报版本不一致。
+
 ## 手机管理页
 
 
@@ -227,6 +270,12 @@ MT7601U 在 rootfs 挂载前就被枚举，固件加载失败导致没有 wlan0�
 
 * `hci0` UP RUNNING，蓝牙可开关、可临时配对；
 
+* HDMI 控制台接入电视后自动切换并显示启动日志，HDMI 连接器 `connected/enabled`，支持最高 4K 模式；
+
+* `/dev/dri/card0`、`/dev/dri/renderD128` 与 Mali450 GPU 正常；声卡 `GK6323-Audio` 可播放 HDMI 测试音，电视实际出声；
+
+* 显示/音频模块在重启后全部自动加载，无需手动 `modprobe`；
+
 * p20 占满盘尾、ext4 占满 p20，无自动扩容钩子，断电不会影响启动分区。
 
 ## 致谢与说明
@@ -234,5 +283,7 @@ MT7601U 在 rootfs 挂载前就被枚举，固件加载失败导致没有 wlan0�
 
 
 * 系统 rootfs 基于现成的 Debian 12 ARM64 电视盒子套件改写并适配 F7；
+
+* 内核源码与 GK6323 设备树定义参考 [HiSilicon-Development/linux-6.18.y](https://github.com/HiSilicon-Development/linux-6.18.y)（GPL-2.0），配套模块由该源码树按当前运行内核配置自主编译；
 
 * 项目仅供同型号设备玩家学习交流，刷机有风险，操作前请自行备份原机分区。
